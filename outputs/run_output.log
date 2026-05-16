@@ -1,0 +1,196 @@
+==== START ====
+
+===== ENVIRONMENT =====
+Linux ip-172-31-47-5.us-east-2.compute.internal 6.1.170-210.320.amzn2023.x86_64 #1 SMP PREEMPT_DYNAMIC Fri May  8 17:56:51 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+Python 3.9.25
+pandas 2.3.3
+ray    2.51.2
+--- lscpu (first 12 lines) ---
+Architecture:                            x86_64
+CPU op-mode(s):                          32-bit, 64-bit
+Address sizes:                           46 bits physical, 48 bits virtual
+Byte Order:                              Little Endian
+CPU(s):                                  2
+On-line CPU(s) list:                     0,1
+Vendor ID:                               GenuineIntel
+Model name:                              Intel(R) Xeon(R) Platinum 8259CL CPU @ 2.50GHz
+CPU family:                              6
+Model:                                   85
+Thread(s) per core:                      2
+Core(s) per socket:                      1
+
+===== CORRECTNESS RUN =====
+--- MR job1_request_count ---
+[Job 1] 0.1629s
+auth-service	12121
+order-service	10937
+search-service	10616
+notification-service	8412
+payment-service	7914
+
+--- MR job2_error_count ---
+[Job 2] 0.1099s
+payment-service	1362
+search-service	904
+order-service	717
+auth-service	436
+notification-service	436
+
+--- MR job3_slow_endpoints ---
+[Job 3] 0.1281s (21 keys total)
+--- top 10 ---
+search-service,/search/results	1174
+search-service,/search/filter	1165
+search-service,/search	1123
+search-service,/search/autocomplete	1119
+payment-service,/payments	577
+payment-service,/payments/refund	526
+payment-service,/payments/status	525
+payment-service,/payments/confirm	506
+order-service,/orders	256
+order-service,/orders/history	229
+
+--- Ray detect ---
+2026-05-15 14:15:55,988	INFO worker.py:2012 -- Started a local Ray instance.
+/home/ec2-user/comp3041j-mp2/project2/venv/lib64/python3.9/site-packages/ray/_private/worker.py:2051: FutureWarning: Tip: In future versions of Ray, Ray will no longer override accelerator visible devices env var if num_gpus=0 or num_gpus=None (default). To enable this behavior and turn off this error message, set RAY_ACCEL_ENV_VAR_OVERRIDE_ON_ZERO=0
+  warnings.warn(
+==== Per-service statistics ====
+service                  total   slow  err5xx  timeout   slow%    err%
+auth-service             12121    545     436      199   4.50%   3.60%
+notification-service      8412    566     436      164   6.73%   5.18%
+order-service            10937   1151     717      308  10.52%   6.56%
+payment-service           7914   2134    1362      664  26.96%  17.21%
+search-service           10616   4581     904      446  43.15%   8.52%
+
+==== Degraded services ====
+auth-service,repeated timeout errors
+notification-service,repeated timeout errors
+order-service,repeated timeout errors
+payment-service,high slow request rate; high server error rate; repeated timeout errors
+search-service,high slow request rate; repeated timeout errors
+
+Pure compute: 0.5728s
+Wall clock:   5.9302s
+
+--- Ray validate ---
+2026-05-15 14:16:03,285	INFO worker.py:2012 -- Started a local Ray instance.
+/home/ec2-user/comp3041j-mp2/project2/venv/lib64/python3.9/site-packages/ray/_private/worker.py:2051: FutureWarning: Tip: In future versions of Ray, Ray will no longer override accelerator visible devices env var if num_gpus=0 or num_gpus=None (default). To enable this behavior and turn off this error message, set RAY_ACCEL_ENV_VAR_OVERRIDE_ON_ZERO=0
+  warnings.warn(
+=== CHECK 1: per-service stats (pandas vs Ray) ===
+  auth-service           total    pandas= 12121 ray= 12121  OK
+  auth-service           slow     pandas=   545 ray=   545  OK
+  auth-service           err5xx   pandas=   436 ray=   436  OK
+  auth-service           timeout  pandas=   199 ray=   199  OK
+  notification-service   total    pandas=  8412 ray=  8412  OK
+  notification-service   slow     pandas=   566 ray=   566  OK
+  notification-service   err5xx   pandas=   436 ray=   436  OK
+  notification-service   timeout  pandas=   164 ray=   164  OK
+  order-service          total    pandas= 10937 ray= 10937  OK
+  order-service          slow     pandas=  1151 ray=  1151  OK
+  order-service          err5xx   pandas=   717 ray=   717  OK
+  order-service          timeout  pandas=   308 ray=   308  OK
+  payment-service        total    pandas=  7914 ray=  7914  OK
+  payment-service        slow     pandas=  2134 ray=  2134  OK
+  payment-service        err5xx   pandas=  1362 ray=  1362  OK
+  payment-service        timeout  pandas=   664 ray=   664  OK
+  search-service         total    pandas= 10616 ray= 10616  OK
+  search-service         slow     pandas=  4581 ray=  4581  OK
+  search-service         err5xx   pandas=   904 ray=   904  OK
+  search-service         timeout  pandas=   446 ray=   446  OK
+
+=== CHECK 2: degraded lists ===
+  pandas: [('auth-service', 'repeated timeout errors'), ('notification-service', 'repeated timeout errors'), ('order-service', 'repeated timeout errors'), ('payment-service', 'high slow request rate; high server error rate; repeated timeout errors'), ('search-service', 'high slow request rate; repeated timeout errors')]
+  ray   : [('auth-service', 'repeated timeout errors'), ('notification-service', 'repeated timeout errors'), ('order-service', 'repeated timeout errors'), ('payment-service', 'high slow request rate; high server error rate; repeated timeout errors'), ('search-service', 'high slow request rate; repeated timeout errors')]
+  result: MATCH
+
+=== CHECK 3a: Ray err5xx vs Job 2 ===
+  auth-service           ray=  436 job2=  436  OK
+  notification-service   ray=  436 job2=  436  OK
+  order-service          ray=  717 job2=  717  OK
+  payment-service        ray= 1362 job2= 1362  OK
+  search-service         ray=  904 job2=  904  OK
+
+=== CHECK 3b: Ray total slow vs Job 3 sum ===
+  ray_total_slow=8977  job3_total=8977  MATCH
+
+OVERALL: ALL CHECKS PASSED
+validate exit code: 0
+
+===== RUNTIME MEASUREMENT (3 runs each) =====
+--- run 1 ---
+[Job 1] 0.1647s
+[Job 2] 0.1127s
+[Job 3] 0.1295s (21 keys total)
+Pure compute: 0.5629s
+Wall clock:   5.7256s
+--- run 2 ---
+[Job 1] 0.1647s
+[Job 2] 0.1118s
+[Job 3] 0.1259s (21 keys total)
+Pure compute: 0.5797s
+Wall clock:   5.8866s
+--- run 3 ---
+[Job 1] 0.1660s
+[Job 2] 0.1110s
+[Job 3] 0.1271s (21 keys total)
+Pure compute: 0.5680s
+Wall clock:   6.0196s
+
+===== FINAL OUTPUT FILES =====
+--- mapreduce/job1_request_count/output.tsv ---
+auth-service	12121
+order-service	10937
+search-service	10616
+notification-service	8412
+payment-service	7914
+
+--- mapreduce/job2_error_count/output.tsv ---
+payment-service	1362
+search-service	904
+order-service	717
+auth-service	436
+notification-service	436
+
+--- mapreduce/job3_slow_endpoints/output.tsv ---
+search-service,/search/results	1174
+search-service,/search/filter	1165
+search-service,/search	1123
+search-service,/search/autocomplete	1119
+payment-service,/payments	577
+payment-service,/payments/refund	526
+payment-service,/payments/status	525
+payment-service,/payments/confirm	506
+order-service,/orders	256
+order-service,/orders/history	229
+order-service,/orders/update	227
+order-service,/orders/checkout	226
+order-service,/orders/create	213
+notification-service,/notifications/send	201
+notification-service,/notifications/preferences	194
+notification-service,/notifications/status	171
+auth-service,/token/refresh	123
+auth-service,/register	111
+auth-service,/password/reset	108
+auth-service,/login	105
+auth-service,/logout	98
+
+--- mapreduce/job3_slow_endpoints/top10.tsv ---
+search-service,/search/results	1174
+search-service,/search/filter	1165
+search-service,/search	1123
+search-service,/search/autocomplete	1119
+payment-service,/payments	577
+payment-service,/payments/refund	526
+payment-service,/payments/status	525
+payment-service,/payments/confirm	506
+order-service,/orders	256
+order-service,/orders/history	229
+
+--- ray_task/ray_degraded_services.txt ---
+auth-service,repeated timeout errors
+notification-service,repeated timeout errors
+order-service,repeated timeout errors
+payment-service,high slow request rate; high server error rate; repeated timeout errors
+search-service,high slow request rate; repeated timeout errors
+
+==== END ====
